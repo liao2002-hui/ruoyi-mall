@@ -225,6 +225,7 @@
         <module>ruoyi-user</module>
         <module>ruoyi-product</module>
         <module>ruoyi-order</module>
+        <module>ruoyi-shop</module>
     </modules>
     <packaging>pom</packaging>
 
