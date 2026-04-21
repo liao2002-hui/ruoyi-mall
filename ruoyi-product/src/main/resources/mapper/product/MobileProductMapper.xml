@@ -1,0 +1,320 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.product.mapper.MobileProductMapper">
+
+    <!-- ProductListVO结果映射 -->
+    <resultMap type="com.ruoyi.product.domain.vo.ProductListVO" id="ProductListVOResult">
+        <result property="id" column="id"/>
+        <result property="productName" column="product_name"/>
+        <result property="subTitle" column="sub_title"/>
+        <result property="mainImage" column="main_image"/>
+        <result property="minPrice" column="min_price"/>
+        <result property="maxPrice" column="max_price"/>
+        <result property="totalSales" column="total_sales"/>
+        <result property="viewCount" column="view_count"/>
+        <result property="favoriteCount" column="favorite_count"/>
+        <result property="commentCount" column="comment_count"/>
+        <result property="goodCommentRate" column="good_comment_rate"/>
+        <result property="isNew" column="is_new"/>
+        <result property="isHot" column="is_hot"/>
+        <result property="isRecommend" column="is_recommend"/>
+        <result property="isFreeShipping" column="is_free_shipping"/>
+        <result property="createdAt" column="created_at"/>
+    </resultMap>
+
+    <!-- 移动端商品列表查询（包含SKU价格区间） -->
+    <select id="selectMobileProductList"
+            parameterType="com.ruoyi.product.domain.dto.ProductListQueryDTO"
+            resultMap="ProductListVOResult">
+        SELECT
+            spu.id,
+            spu.product_name,
+            spu.sub_title,
+            spu.main_image,
+            MIN(sku.price) as min_price,
+            MAX(sku.price) as max_price,
+            (spu.sales_count + spu.virtual_sales) as total_sales,
+            spu.view_count,
+            spu.favorite_count,
+            spu.comment_count,
+            spu.good_comment_rate,
+            spu.is_new,
+            spu.is_hot,
+            spu.is_recommend,
+            spu.is_free_shipping,
+            spu.created_at
+        FROM product_spu spu
+        LEFT JOIN product_sku sku ON spu.id = sku.spu_id
+            AND sku.deleted_at IS NULL
+            AND sku.status = 1
+        <where>
+            <!-- 移动端固定筛选条件 -->
+            AND spu.deleted_at IS NULL
+            AND spu.status = 1
+            AND spu.audit_status = 1
+
+            <!-- 分类筛选 -->
+            <if test="categoryId != null and categoryId != ''">
+                AND spu.category_id = #{categoryId}
+            </if>
+
+            <!-- 品牌筛选 -->
+            <if test="brandId != null">
+                AND spu.brand_id = #{brandId}
+            </if>
+
+            <!-- 关键词搜索（商品名称或关键词） -->
+            <if test="keyword != null and keyword != ''">
+                AND (spu.product_name LIKE CONCAT('%', #{keyword}, '%')
+                     OR spu.keywords LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+
+            <!-- 新品筛选 -->
+            <if test="isNew != null and isNew == true">
+                AND spu.is_new = 1
+            </if>
+
+            <!-- 热卖筛选 -->
+            <if test="isHot != null and isHot == true">
+                AND spu.is_hot = 1
+            </if>
+
+            <!-- 包邮筛选 -->
+            <if test="isFreeShipping != null and isFreeShipping == true">
+                AND spu.is_free_shipping = 1
+            </if>
+        </where>
+        GROUP BY spu.id
+
+        <!-- 价格区间筛选（基于聚合后的min_price和max_price） -->
+        <if test="minPrice != null or maxPrice != null">
+            HAVING 1=1
+            <if test="minPrice != null">
+                AND min_price &gt;= #{minPrice}
+            </if>
+            <if test="maxPrice != null">
+                AND max_price &lt;= #{maxPrice}
+            </if>
+        </if>
+
+        <!-- 排序 -->
+        <choose>
+            <!-- 销量排序 -->
+            <when test="sortBy != null and sortBy == 'sales'">
+                ORDER BY total_sales DESC, spu.created_at DESC
+            </when>
+            <!-- 价格升序 -->
+            <when test="sortBy != null and sortBy == 'price_asc'">
+                ORDER BY min_price ASC, spu.created_at DESC
+            </when>
+            <!-- 价格降序 -->
+            <when test="sortBy != null and sortBy == 'price_desc'">
+                ORDER BY min_price DESC, spu.created_at DESC
+            </when>
+            <!-- 新品排序 -->
+            <when test="sortBy != null and sortBy == 'new'">
+                ORDER BY spu.created_at DESC
+            </when>
+            <!-- 综合排序（默认） -->
+            <otherwise>
+                ORDER BY spu.sort_order ASC, total_sales DESC, spu.created_at DESC
+            </otherwise>
+        </choose>
+    </select>
+
+    <!-- MobileProductDetailVO结果映射 -->
+    <resultMap type="com.ruoyi.product.domain.vo.MobileProductDetailVO" id="MobileProductDetailVOResult">
+        <result property="id" column="id"/>
+        <result property="spuCode" column="spu_code"/>
+        <result property="productName" column="product_name"/>
+        <result property="subTitle" column="sub_title"/>
+        <result property="mainImage" column="main_image"/>
+        <result property="videoUrl" column="video_url"/>
+        <result property="description" column="description"/>
+        <result property="keywords" column="keywords"/>
+        <result property="unit" column="unit"/>
+        <result property="weight" column="weight"/>
+        <result property="volume" column="volume"/>
+        <result property="isFreeShipping" column="is_free_shipping"/>
+        <result property="totalSales" column="total_sales"/>
+        <result property="viewCount" column="view_count"/>
+        <result property="favoriteCount" column="favorite_count"/>
+        <result property="commentCount" column="comment_count"/>
+        <result property="goodCommentRate" column="good_comment_rate"/>
+        <result property="isNew" column="is_new"/>
+        <result property="isHot" column="is_hot"/>
+        <result property="isRecommend" column="is_recommend"/>
+        <result property="brandId" column="brand_id"/>
+        <result property="brandName" column="name"/>
+        <result property="brandLogo" column="brand_logo"/>
+        <result property="categoryId" column="category_id"/>
+        <result property="categoryName" column="name"/>
+        <result property="createdAt" column="created_at"/>
+    </resultMap>
+
+    <!-- SkuVO结果映射 -->
+    <resultMap type="com.ruoyi.product.domain.vo.SkuVO" id="SkuVOResult">
+        <result property="id" column="id"/>
+        <result property="skuCode" column="sku_code"/>
+        <result property="skuName" column="sku_name"/>
+        <result property="specValues" column="spec_values"/>
+        <result property="price" column="price"/>
+        <result property="marketPrice" column="market_price"/>
+        <result property="stock" column="stock"/>
+        <result property="skuImage" column="sku_image"/>
+        <result property="barcode" column="barcode"/>
+        <result property="weight" column="weight"/>
+        <result property="volume" column="volume"/>
+    </resultMap>
+
+    <!-- ProductImageVO结果映射 -->
+    <resultMap type="com.ruoyi.product.domain.vo.ProductImageVO" id="ProductImageVOResult">
+        <result property="id" column="id"/>
+        <result property="imageUrl" column="image_url"/>
+        <result property="imageType" column="image_type"/>
+        <result property="sortOrder" column="sort_order"/>
+    </resultMap>
+
+    <!-- ProductParamVO结果映射 -->
+    <resultMap type="com.ruoyi.product.domain.vo.ProductParamVO" id="ProductParamVOResult">
+        <result property="id" column="id"/>
+        <result property="paramName" column="param_name"/>
+        <result property="paramValue" column="param_value"/>
+        <result property="sortOrder" column="sort_order"/>
+    </resultMap>
+
+    <!-- 查询移动端商品详情（基本信息） -->
+    <select id="selectMobileProductDetail" parameterType="String" resultMap="MobileProductDetailVOResult">
+        SELECT
+            spu.id,
+            spu.spu_code,
+            spu.product_name,
+            spu.sub_title,
+            spu.main_image,
+            spu.video_url,
+            spu.description,
+            spu.keywords,
+            spu.unit,
+            spu.weight,
+            spu.volume,
+            spu.is_free_shipping,
+            (spu.sales_count + spu.virtual_sales) as total_sales,
+            spu.view_count,
+            spu.favorite_count,
+            spu.comment_count,
+            spu.good_comment_rate,
+            spu.is_new,
+            spu.is_hot,
+            spu.is_recommend,
+            spu.brand_id,
+            b.name,
+            b.logo as brand_logo,
+            spu.category_id,
+            c.name,
+            spu.created_at
+        FROM product_spu spu
+        LEFT JOIN brands b ON spu.brand_id = b.id AND b.deleted_at IS NULL
+        LEFT JOIN categories c ON spu.category_id = c.id AND c.deleted_at IS NULL
+        WHERE spu.id = #{spuId}
+          AND spu.deleted_at IS NULL
+          AND spu.status = 1
+          AND spu.audit_status = 1
+    </select>
+
+    <!-- 查询商品SKU列表 -->
+    <select id="selectProductSkuList" parameterType="String" resultMap="SkuVOResult">
+        SELECT
+            id,
+            sku_code,
+            sku_name,
+            spec_values,
+            price,
+            market_price,
+            stock,
+            sku_image,
+            barcode,
+            weight,
+            volume
+        FROM product_sku
+        WHERE spu_id = #{spuId}
+          AND deleted_at IS NULL
+          AND status = 1
+        ORDER BY created_at ASC
+    </select>
+
+    <!-- 查询商品图片列表 -->
+    <select id="selectProductImages" parameterType="String" resultMap="ProductImageVOResult">
+        SELECT
+            id,
+            image_url,
+            image_type,
+            sort_order
+        FROM product_images
+        WHERE spu_id = #{spuId}
+        ORDER BY sort_order ASC, created_at ASC
+    </select>
+
+    <!-- 查询商品参数列表 -->
+    <select id="selectProductParams" parameterType="String" resultMap="ProductParamVOResult">
+        SELECT
+            id,
+            param_name,
+            param_value,
+            sort_order
+        FROM product_params
+        WHERE spu_id = #{spuId}
+        ORDER BY sort_order ASC, created_at ASC
+    </select>
+
+    <!-- ProductSpuBasicVO结果映射 -->
+    <resultMap type="com.ruoyi.product.domain.vo.ProductSpuBasicVO" id="ProductSpuBasicVOResult">
+        <result property="id" column="id"/>
+        <result property="productName" column="product_name"/>
+        <result property="mainImage" column="main_image"/>
+        <result property="status" column="status"/>
+        <result property="auditStatus" column="audit_status"/>
+    </resultMap>
+
+    <!-- 查询商品基本信息（用于SKU选择器） -->
+    <select id="selectProductSpuBasic" parameterType="String" resultMap="ProductSpuBasicVOResult">
+        SELECT
+            id,
+            product_name,
+            main_image,
+            status,
+            audit_status
+        FROM product_spu
+        WHERE id = #{spuId}
+          AND deleted_at IS NULL
+    </select>
+
+    <!-- SkuSelectorItemVO结果映射 -->
+    <resultMap type="com.ruoyi.product.domain.vo.SkuSelectorItemVO" id="SkuSelectorItemVOResult">
+        <result property="id" column="id"/>
+        <result property="skuCode" column="sku_code"/>
+        <result property="skuImage" column="sku_image"/>
+        <result property="price" column="price"/>
+        <result property="stock" column="stock"/>
+        <result property="specValues" column="spec_values"/>
+        <result property="status" column="status"/>
+    </resultMap>
+
+    <!-- 查询商品SKU列表（用于SKU选择器，包含规格值） -->
+    <select id="selectSkuSelectorItems" parameterType="String" resultMap="SkuSelectorItemVOResult">
+        SELECT
+            id,
+            sku_code,
+            sku_image,
+            price,
+            stock,
+            spec_values,
+            status
+        FROM product_sku
+        WHERE spu_id = #{spuId}
+          AND deleted_at IS NULL
+        ORDER BY created_at ASC
+    </select>
+
+</mapper>
